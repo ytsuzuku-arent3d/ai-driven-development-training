@@ -142,6 +142,14 @@
   let validMoves = [];
   $: validMoves = getValidMoves(current) || [];
 
+  // 石の個数をリアクティブに計算
+  let blackCount = 0;
+  let whiteCount = 0;
+  $: if (board) {
+    blackCount = countStones(BLACK);
+    whiteCount = countStones(WHITE);
+  }
+
   // ゲーム終了チェック
   $: {
     if (!winner) {
@@ -247,11 +255,11 @@
 <div class="score-board">
   <span>
     <span class="stone black"></span>
-    <span>黒: {countStones(BLACK)}</span>
+    <span>黒: {blackCount}</span>
   </span>
   <span>
     <span class="stone white"></span>
-    <span>白: {countStones(WHITE)}</span>
+    <span>白: {whiteCount}</span>
   </span>
   {#if !winner}
     <span>

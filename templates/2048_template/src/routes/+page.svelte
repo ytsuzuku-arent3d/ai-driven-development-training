@@ -15,6 +15,10 @@
 	let gameOver = false;
 	let won = false;
 	let gameStarted = false;
+	let showNameInput = false;
+	let playerName = '';
+	let rankings: Array<{ player: string; points: number }> = [];
+	let loading = false;
 
 	function handleKeyDown(event: KeyboardEvent) {
 		if (gameOver) return;
@@ -65,6 +69,51 @@
 		// ゲームオーバーチェック
 		if (!canMove(board)) {
 			gameOver = true;
+			showNameInput = true;
+		}
+	}
+
+	async function submitScore() {
+		if (!playerName.trim()) {
+			return;
+		}
+
+		loading = true;
+		try {
+			// スコアを送信
+			const response = await fetch('/api/scores', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json'
+				},
+				body: JSON.stringify({
+					player: playerName.trim(),
+					points: score
+				})
+			});
+
+			if (!response.ok) {
+				throw new Error('Failed to submit score');
+			}
+
+			// ランキングを取得
+			await fetchRankings();
+			showNameInput = false;
+		} catch (error) {
+			console.error('Error submitting score:', error);
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function fetchRankings() {
+		try {
+			const response = await fetch('/api/scores');
+			if (response.ok) {
+				rankings = await response.json();
+			}
+		} catch (error) {
+			console.error('Error fetching rankings:', error);
 		}
 	}
 
@@ -74,6 +123,8 @@
 		gameOver = false;
 		won = false;
 		gameStarted = true;
+		showNameInput = false;
+		playerName = '';
 	}
 
 	function getTileColor(value: number | null): string {
@@ -99,10 +150,12 @@
 		return value <= 4 ? '#776e65' : '#f9f6f2';
 	}
 
-	onMount(() => {
+	onMount(async () => {
 		if (typeof window !== 'undefined') {
 			window.addEventListener('keydown', handleKeyDown);
 			gameStarted = true;
+			// 初期ランキングを取得
+			await fetchRankings();
 		}
 	});
 
@@ -138,7 +191,32 @@
 	{#if gameOver}
 		<div class="message game-over-message">
 			<p>ゲームオーバー</p>
-			<button class="retry-btn" on:click={resetGame}>もう一度</button>
+			{#if showNameInput}
+				<div class="name-input-container">
+					<input
+						type="text"
+						class="name-input"
+						placeholder="ユーザー名を入力"
+						bind:value={playerName}
+						maxlength="20"
+						on:keydown={(e) => {
+							if (e.key === 'Enter' && playerName.trim()) {
+								submitScore();
+							}
+						}}
+						autofocus
+					/>
+					<button
+						class="submit-btn"
+						on:click={submitScore}
+						disabled={!playerName.trim() || loading}
+					>
+						{loading ? '送信中...' : 'スコアを送信'}
+					</button>
+				</div>
+			{:else}
+				<button class="retry-btn" on:click={resetGame}>もう一度</button>
+			{/if}
 		</div>
 	{/if}
 
@@ -155,6 +233,23 @@
 				</div>
 			{/each}
 		</div>
+	</div>
+
+	<div class="scoreboard-container">
+		<h2 class="scoreboard-title">ランキング</h2>
+		{#if rankings.length > 0}
+			<div class="scoreboard">
+				{#each rankings as ranking, index}
+					<div class="scoreboard-item">
+						<span class="rank">#{index + 1}</span>
+						<span class="player-name">{ranking.player}</span>
+						<span class="player-score">{ranking.points.toLocaleString()}</span>
+					</div>
+				{/each}
+			</div>
+		{:else}
+			<p class="no-rankings">まだランキングがありません</p>
+		{/if}
 	</div>
 
 	<div class="instructions">
@@ -340,6 +435,113 @@
 
 	.instructions p {
 		margin: 5px 0;
+	}
+
+	.name-input-container {
+		margin-top: 20px;
+		display: flex;
+		flex-direction: column;
+		gap: 15px;
+		align-items: center;
+	}
+
+	.name-input {
+		width: 100%;
+		max-width: 300px;
+		padding: 12px;
+		font-size: 16px;
+		border: 2px solid #8f7a66;
+		border-radius: 6px;
+		text-align: center;
+		outline: none;
+	}
+
+	.name-input:focus {
+		border-color: #9f8a76;
+		box-shadow: 0 0 0 3px rgba(143, 122, 102, 0.2);
+	}
+
+	.submit-btn {
+		background: #8f7a66;
+		color: #f9f6f2;
+		border: none;
+		border-radius: 6px;
+		padding: 12px 24px;
+		font-size: 16px;
+		font-weight: bold;
+		cursor: pointer;
+		transition: background 0.2s;
+		width: 100%;
+		max-width: 300px;
+	}
+
+	.submit-btn:hover:not(:disabled) {
+		background: #9f8a76;
+	}
+
+	.submit-btn:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.scoreboard-container {
+		background: rgba(255, 255, 255, 0.1);
+		border-radius: 10px;
+		padding: 20px;
+		margin-bottom: 20px;
+	}
+
+	.scoreboard-title {
+		margin: 0 0 15px 0;
+		font-size: 24px;
+		font-weight: bold;
+		color: #f9f6f2;
+		text-align: center;
+		text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+	}
+
+	.scoreboard {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.scoreboard-item {
+		display: grid;
+		grid-template-columns: 40px 1fr auto;
+		gap: 10px;
+		align-items: center;
+		background: rgba(255, 255, 255, 0.2);
+		border-radius: 6px;
+		padding: 10px 15px;
+	}
+
+	.rank {
+		font-weight: bold;
+		color: #f9f6f2;
+		font-size: 18px;
+	}
+
+	.player-name {
+		color: #f9f6f2;
+		font-size: 16px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.player-score {
+		color: #f9f6f2;
+		font-size: 16px;
+		font-weight: bold;
+	}
+
+	.no-rankings {
+		text-align: center;
+		color: #f9f6f2;
+		font-size: 14px;
+		margin: 10px 0;
+		opacity: 0.8;
 	}
 </style>
 

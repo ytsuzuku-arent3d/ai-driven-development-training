@@ -25,6 +25,9 @@
   let current = BLACK;
   let passed = false; // 両者置けない時の判断で使う
   let winner = null;
+  let userColor = null; // ユーザーの色（null = 未選択、BLACK or WHITE）
+  let computerColor = null; // コンピューターの色
+  let isComputerThinking = false; // コンピューターが思考中かどうか
 
   // 指定の場所に置けるかどうか判定 + ひっくり返す石を返す
   function getFlippableStones(row, col, color, tempBoard = board) {
@@ -70,9 +73,64 @@
     return moves;
   }
 
+  // コンピューターの手を計算（最も多くの石をひっくり返せる手を選ぶ）
+  function getComputerMove(color) {
+    const moves = getValidMoves(color);
+    if (moves.length === 0) return null;
+
+    let bestMove = null;
+    let maxFlips = 0;
+
+    for (const [r, c] of moves) {
+      const flips = getFlippableStones(r, c, color);
+      if (flips.length > maxFlips) {
+        maxFlips = flips.length;
+        bestMove = [r, c];
+      }
+    }
+
+    // 同じ数の場合はランダムに選ぶ
+    const bestMoves = moves.filter(([r, c]) => {
+      const flips = getFlippableStones(r, c, color);
+      return flips.length === maxFlips;
+    });
+    
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+  }
+
+  // コンピューターの手を実行
+  async function makeComputerMove() {
+    if (winner || !computerColor || current !== computerColor) return;
+    
+    isComputerThinking = true;
+    // 少し待ってから手を打つ（UIのため）
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    const move = getComputerMove(computerColor);
+    if (move) {
+      const [row, col] = move;
+      const flips = getFlippableStones(row, col, current);
+      if (flips.length > 0) {
+        board = board.map((rowArr, i) => rowArr.slice());
+        board[row][col] = current;
+        for (const [r, c] of flips) {
+          board[r][c] = current;
+        }
+        switchTurn();
+      }
+    } else {
+      // コンピューターが置けない場合
+      switchTurn();
+    }
+    
+    isComputerThinking = false;
+  }
+
   // 置くときの処理
   function placeStone(row, col) {
     if (winner) return; // 終了済み
+    // コンピューター対戦モードで、ユーザーの手番でない場合は無視
+    if (userColor !== null && current !== userColor) return;
     // 範囲チェック
     if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) return;
     const flips = getFlippableStones(row, col, current);
@@ -129,11 +187,32 @@
     return cnt;
   }
 
+  function selectColor(color) {
+    userColor = color;
+    computerColor = color === BLACK ? WHITE : BLACK;
+    board = createInitialBoard();
+    current = BLACK;
+    passed = false;
+    winner = null;
+    validMoves = getValidMoves(current) || [];
+    
+    // 白（後攻）が選択された場合、コンピューターが最初に黒を打つ
+    if (userColor === WHITE) {
+      // 少し待ってからコンピューターの手を実行
+      setTimeout(() => {
+        makeComputerMove();
+      }, 300);
+    }
+  }
+
   function reset() {
     board = createInitialBoard();
     current = BLACK;
     passed = false;
     winner = null;
+    userColor = null;
+    computerColor = null;
+    isComputerThinking = false;
     // validMovesを明示的に再計算
     validMoves = getValidMoves(current) || [];
   }
@@ -159,6 +238,11 @@
         endGame();
       }
     }
+  }
+
+  // コンピューターの手を自動的に実行
+  $: if (computerColor && current === computerColor && !winner && !isComputerThinking) {
+    makeComputerMove();
   }
 </script>
 
@@ -250,7 +334,68 @@
   .reset-btn:hover {
     background: #1ead64;
   }
+  .color-select {
+    text-align: center;
+    margin: 2rem 0;
+  }
+  .color-select h2 {
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+  }
+  .color-buttons {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 1rem;
+  }
+  .color-btn {
+    padding: 1rem 2rem;
+    font-size: 1.2rem;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.2s;
+    box-shadow: 0 2px 6px #0002;
+  }
+  .color-btn.black {
+    background: #232321;
+    color: white;
+  }
+  .color-btn.black:hover {
+    background: #3a3a38;
+  }
+  .color-btn.white {
+    background: #f2f2ef;
+    color: #232321;
+    border: 2px solid #ccc;
+  }
+  .color-btn.white:hover {
+    background: #e8e8e5;
+  }
+  .computer-thinking {
+    text-align: center;
+    margin: 1rem 0;
+    color: #666;
+    font-style: italic;
+  }
 </style>
+
+{#if userColor === null}
+  <div class="color-select">
+    <h2>色を選択してください</h2>
+    <div class="color-buttons">
+      <button class="color-btn black" on:click={() => selectColor(BLACK)}>
+        <span class="stone black" style="margin-right: 0.5em;"></span>
+        黒（先攻）
+      </button>
+      <button class="color-btn white" on:click={() => selectColor(WHITE)}>
+        <span class="stone white" style="margin-right: 0.5em;"></span>
+        白（後攻）
+      </button>
+    </div>
+  </div>
+{/if}
 
 <div class="score-board">
   <span>
@@ -267,6 +412,11 @@
       <span class="stone {current === BLACK ? 'black current-black' : 'white current-white'}"
         style="margin-right: 0.4em; margin-left: 0.4em"></span>
       {current === BLACK ? '黒' : '白'}
+      {#if userColor !== null}
+        <span style="font-size: 0.9em; margin-left: 0.5em;">
+          ({current === userColor ? 'あなた' : 'コンピューター'})
+        </span>
+      {/if}
     </span>
   {/if}
 </div>
@@ -277,7 +427,7 @@
       <button
         class="cell {validMoves && validMoves.some(([vr, vc]) => vr === r && vc === c) ? 'valid' : ''}"
         on:click={() => placeStone(r, c)}
-        disabled={!validMoves || !validMoves.some(([vr, vc]) => vr === r && vc === c) || winner}
+        disabled={!validMoves || !validMoves.some(([vr, vc]) => vr === r && vc === c) || winner || (userColor !== null && current !== userColor) || isComputerThinking}
         aria-label="cell"
       >
         {#if cell === BLACK}
@@ -292,6 +442,12 @@
   {/each}
 </div>
 
+{#if isComputerThinking}
+  <div class="computer-thinking">
+    コンピューターが思考中...
+  </div>
+{/if}
+
 {#if winner}
   <div class="winner">
     ゲーム終了！ 
@@ -302,6 +458,11 @@
     {:else}
       白の勝ち！
     {/if}
+    {#if userColor !== null}
+      <div style="margin-top: 0.5rem; font-size: 1rem;">
+        {winner === userColor ? 'あなたの勝ち！' : winner === computerColor ? 'コンピューターの勝ち！' : ''}
+      </div>
+    {/if}
   </div>
 {:else if passed}
   <div class="passed">
@@ -310,4 +471,6 @@
   </div>
 {/if}
 
-<button class="reset-btn" on:click={reset}>リセット</button>
+{#if userColor !== null || winner}
+  <button class="reset-btn" on:click={reset}>リセット</button>
+{/if}

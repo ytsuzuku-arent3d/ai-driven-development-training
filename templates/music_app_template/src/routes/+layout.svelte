@@ -1,4 +1,13 @@
 <script>
   import '../app.css';
+  import Header from '$lib/components/Header.svelte';
+  import Player from '$lib/components/Player.svelte';
 </script>
-<slot />
+
+<div class="min-h-screen bg-gray-700 flex flex-col">
+  <Header />
+  <div class="flex-1 flex flex-col">
+    <slot />
+  </div>
+  <Player />
+</div>

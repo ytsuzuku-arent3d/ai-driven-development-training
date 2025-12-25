@@ -14,6 +14,7 @@ export default defineConfig({
 		globals: true,
 		environment: 'jsdom',
 		setupFiles: ['./vitest-setup.js'],
-		fileParallelism: false
+		fileParallelism: false,
+		threads: false
 	}
 });

@@ -126,13 +126,13 @@ describe('updateSong', () => {
     expect(updatedSong).toBeDefined();
     expect(updatedSong.title).toBe('Updated Song');
     expect(updatedSong.artistId).toBe(testArtistId);
-    expect(updatedSong.image).toMatch(/^\/static\/uploads\/updated-song\.png$/);
-    expect(updatedSong.audio).toMatch(/^\/static\/uploads\/updated-song\.mp3$/);
+    expect(updatedSong.image).toMatch(/^\/uploads\/[a-f0-9-]+\.png$/);
+    expect(updatedSong.audio).toMatch(/^\/uploads\/[a-f0-9-]+\.mp3$/);
 
     // ファイルが実際に保存されていることを確認
     const uploadDir = path.join(process.cwd(), 'static', 'uploads');
-    const audioFileName = updatedSong.audio.replace('/static/uploads/', '');
-    const imageFileName = updatedSong.image?.replace('/static/uploads/', '');
+    const audioFileName = updatedSong.audio.replace('/uploads/', '');
+    const imageFileName = updatedSong.image?.replace('/uploads/', '');
     
     expect(fs.existsSync(path.join(uploadDir, audioFileName))).toBe(true);
     if (imageFileName) {

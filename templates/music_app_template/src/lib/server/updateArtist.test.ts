@@ -21,7 +21,7 @@ describe('updateArtist', () => {
       data: {
         name: 'Original Artist',
         profile: 'Original profile',
-        image: '/static/uploads/original.png',
+        image: '/uploads/original.png',
       },
     });
   });
@@ -80,6 +80,6 @@ describe('updateArtist', () => {
     expect(updatedArtist).toBeDefined();
     expect(updatedArtist.name).toBe('Updated Artist');
     expect(updatedArtist.profile).toBe('Updated profile');
-    expect(updatedArtist.image).toMatch(/^\/static\/uploads\/test\.png$/);
+    expect(updatedArtist.image).toMatch(/^\/uploads\/[a-f0-9-]+\.png$/);
   });
 });

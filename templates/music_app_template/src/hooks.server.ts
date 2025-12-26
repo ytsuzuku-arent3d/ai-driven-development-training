@@ -7,6 +7,12 @@ const loginPath = '/admin/login';
 
 export const handle = async ({ event, resolve }) => {
   const url = new URL(event.request.url);
+  
+  // Chrome DevToolsなどの.well-knownリクエストを静かに処理
+  if (url.pathname.startsWith('/.well-known/')) {
+    return new Response(null, { status: 404 });
+  }
+  
   const isAdminPath = url.pathname.startsWith(adminPath) && url.pathname !== loginPath;
   const isLoginPath = url.pathname === loginPath;
   if (isLoginPath || !isAdminPath) {

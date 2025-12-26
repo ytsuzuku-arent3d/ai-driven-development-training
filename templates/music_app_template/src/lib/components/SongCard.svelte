@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SongWithArtist } from '$lib/type';
   import { favoriteIds, addToFavorite, removeFromFavorite } from '$lib/module/favorite';
+  import { playSong } from '$lib/module/player';
   import { onMount } from 'svelte';
 
   export let song: SongWithArtist;
@@ -24,6 +25,13 @@
     removeFromFavorite(song.id);
   }
 
+  /**
+   * 曲再生処理
+   */
+  function handlePlaySong() {
+    playSong(song);
+  }
+
   // SSG/SSR考慮（window未定義時localStorage等アクセス注意）→ storeの内容取得はクライアントのみ
   let isClient = false;
   // SSR防止のためonMountで判断
@@ -32,6 +40,7 @@
   });
 
   // ストアを購読してリアクティブに更新されるようにする
+  // テンプレート内では$を使用するルールだが、リアクティブステートメント内でも$を使用可能
   $: isFavorite = isClient && $favoriteIds.includes(song.id);
 </script>
 
@@ -61,17 +70,32 @@
   <!-- 下部: 操作ボタン -->
   <div class="flex justify-between items-center px-4 py-3 border-t border-gray-700">
     <!-- 再生ボタン -->
-    <button
-      type="button"
-      class="bg-white text-gray-800 rounded-full w-10 h-10 flex items-center justify-center shadow hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-white transition"
-      aria-label="再生"
-      disabled
-    >
-      <!-- 再生アイコン（右向き三角） -->
-      <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-        <polygon points="5,3 19,12 5,21" />
-      </svg>
-    </button>
+    {#if isClient}
+      <button
+        type="button"
+        class="bg-white text-gray-800 rounded-full w-10 h-10 flex items-center justify-center shadow hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-white transition"
+        aria-label="再生"
+        on:click={handlePlaySong}
+      >
+        <!-- 再生アイコン（右向き三角） -->
+        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+          <polygon points="5,3 19,12 5,21" />
+        </svg>
+      </button>
+    {:else}
+      <!-- SSR時は再生ボタン無効 -->
+      <button
+        type="button"
+        class="bg-white text-gray-800 rounded-full w-10 h-10 flex items-center justify-center shadow opacity-50 cursor-not-allowed"
+        aria-label="再生（クライアントで有効）"
+        disabled
+        tabindex="-1"
+      >
+        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+          <polygon points="5,3 19,12 5,21" />
+        </svg>
+      </button>
+    {/if}
 
     <!-- お気に入りボタン -->
     {#if isClient}

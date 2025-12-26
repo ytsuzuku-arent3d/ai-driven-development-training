@@ -41,6 +41,15 @@ function cleanupAudioEvents(audio: HTMLAudioElement | null) {
   if (loadedMetadataHandler) audio.removeEventListener('loadedmetadata', loadedMetadataHandler);
 }
 
+// 再生数インクリメントAPI呼び出し関数
+async function incrementPlayCount(songId: number): Promise<void> {
+  if (!isBrowser) return;
+  // PUT /api/songs/[id]
+  await fetch(`/api/songs/${encodeURIComponent(songId)}`, {
+    method: 'PUT'
+  });
+}
+
 // 再生機能
 export async function playSong(song: SongWithArtist): Promise<void> {
   if (!isBrowser || !song.audio) return;
@@ -63,6 +72,12 @@ export async function playSong(song: SongWithArtist): Promise<void> {
   if (previousAudio !== null) {
     previousAudio.pause();
     cleanupAudioEvents(previousAudio);
+  }
+
+  // 再生数インクリメントAPIを呼び出す
+  if (song.id !== undefined && song.id !== null) {
+    // 非同期で呼び出し、awaitしなくてもOK（awaitも問題ない）
+    incrementPlayCount(song.id);
   }
 
   // 新規オーディオ作成

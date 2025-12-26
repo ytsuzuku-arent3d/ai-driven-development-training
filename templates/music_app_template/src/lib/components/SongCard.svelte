@@ -3,6 +3,7 @@
   import { favoriteIds, addToFavorite, removeFromFavorite } from '$lib/module/favorite';
   import { playSong } from '$lib/module/player';
   import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
 
   export let song: SongWithArtist;
 
@@ -26,10 +27,28 @@
   }
 
   /**
-   * 曲再生処理
+   * 曲再生処理 + 再生数表示のリアクティブ反映
    */
-  function handlePlaySong() {
-    playSong(song);
+  async function handlePlaySong() {
+    await playSong(song);
+
+    // 再生回数インクリメントAPIはplayer.tsから呼ばれるためここではAPIのみでカウンタを更新
+    // 正確な値をfetchし表示を反映
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch(`/api/songs/${encodeURIComponent(song.id)}`);
+        if (res.ok) {
+          const data: SongWithArtist = await res.json();
+          playCount = data.playCount;
+        } else {
+          // 応答エラー時は+1で暫定表示
+          playCount = playCount + 1;
+        }
+      } catch {
+        // 通信失敗時は+1で暫定表示
+        playCount = playCount + 1;
+      }
+    }
   }
 
   // SSG/SSR考慮（window未定義時localStorage等アクセス注意）→ storeの内容取得はクライアントのみ
@@ -41,7 +60,10 @@
 
   // ストアを購読してリアクティブに更新されるようにする
   // テンプレート内では$を使用するルールだが、リアクティブステートメント内でも$を使用可能
-  $: isFavorite = isClient && $favoriteIds.includes(song.id);
+  $: isFavorite = isClient && get(favoriteIds).includes(song.id);
+
+  // 再生数表示用state
+  let playCount: number = song.playCount;
 </script>
 
 <div class="bg-gray-800 rounded-lg shadow-md overflow-hidden flex flex-col items-stretch w-64">
@@ -65,6 +87,9 @@
     >
       {song.artist.name}
     </a>
+    <div class="text-xs text-gray-400 mt-1 w-full text-center">
+      再生数: {playCount}回
+    </div>
   </div>
 
   <!-- 下部: 操作ボタン -->

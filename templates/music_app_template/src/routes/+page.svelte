@@ -1,62 +1,63 @@
 <script lang="ts">
-  // 型定義 (本来$lib/typeからimport)
-  type Artist = {
-    id: number;
-    name: string;
-    profile?: string | null;
-    image?: string | null;
-  };
-
-  type SongWithArtist = {
-    id: number;
-    title: string;
-    artistId: number;
-    audio: string;
-    image?: string | null;
-    playCount: number;
-    artist: Artist;
-  };
-
-  // 仮のアーティストデータ
-  const artists: Artist[] = [
-    {
-      id: 1,
-      name: '空想 太郎',
-      profile: 'ジャンルレスな空想音楽家。架空の街で活動中。',
-      image: '/img/artist_default.webp'
-    },
-    {
-      id: 2,
-      name: '妄想 花子',
-      profile: 'ノスタルジックな旋律と優しい歌声が特徴。',
-      image: ''
-    }
-  ];
-
-  // 仮の曲データ
-  const songs: SongWithArtist[] = [
-    {
-      id: 101,
-      title: "夜空を駆ける",
-      artistId: 1,
-      audio: '/uploads/sample1.mp3',
-      image: '',
-      playCount: 300,
-      artist: artists[0]
-    },
-    {
-      id: 102,
-      title: "春風ドライブ",
-      artistId: 2,
-      audio: '/uploads/sample2.mp3',
-      image: '/img/song_default.webp',
-      playCount: 120,
-      artist: artists[1]
-    }
-  ];
-
+  import { onMount } from 'svelte';
   import ArtistCard from '$lib/components/ArtistCard.svelte';
   import SongCard from '$lib/components/SongCard.svelte';
+  import type { ArtistWithSongs, SongWithArtist } from '$lib/type';
+
+  let artists: ArtistWithSongs[] = [];
+  let songs: SongWithArtist[] = [];
+
+  // SSR考慮しwindow未定義時は何もしない
+  onMount(async () => {
+    // アーティスト一覧取得
+    try {
+      const res = await fetch('/api/artists');
+      if (res.ok) {
+        const fetched: ArtistWithSongs[] = await res.json();
+        artists = fetched.map((a) => ({
+          ...a,
+          image: a.image && a.image !== '' ? a.image : '/img/artist_default.webp',
+          profile: a.profile ?? null,
+          songs: a.songs || []
+        }));
+      } else {
+        artists = [];
+      }
+    } catch (e) {
+      artists = [];
+    }
+
+    // 曲一覧取得
+    try {
+      const songRes = await fetch('/api/songs');
+      if (songRes.ok) {
+        const fetchedSongs: SongWithArtist[] = await songRes.json();
+        // デフォルト画像補完
+        songs = fetchedSongs.map((s) => ({
+          ...s,
+          image: s.image && s.image !== '' ? s.image : '/img/song_default.webp',
+          artist: s.artist
+            ? {
+                // imageプロパティがnull許容になっていなければ、nullを許容するよう明示
+                ...s.artist,
+                image: s.artist.image && s.artist.image !== '' ? s.artist.image : '/img/artist_default.webp',
+                profile: s.artist.profile ?? null
+              }
+            // 型エラー回避: 必ずartistオブジェクトを返す
+            : {
+                name: '',
+                id: -1,
+                profile: null,
+                image: '/img/artist_default.webp'
+              }
+        }));
+      } else {
+        songs = [];
+      }
+    } catch (e) {
+      songs = [];
+    }
+  });
 </script>
 
 <div class="min-h-screen bg-gray-700 px-6 py-8">

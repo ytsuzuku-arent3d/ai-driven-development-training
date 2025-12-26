@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { SongWithArtist } from '$lib/type';
+  import { favoriteIds, addToFavorite, removeFromFavorite } from '$lib/module/favorite';
+  import { onMount } from 'svelte';
 
   export let song: SongWithArtist;
 
@@ -8,7 +10,29 @@
     ? song.image
     : '/img/song_default.webp';
 
-  // アーティスト画像パス(要件には表示不要のため省略)
+  /**
+   * お気に入り追加処理
+   */
+  function handleAddFavorite() {
+    addToFavorite(song.id);
+  }
+
+  /**
+   * お気に入り削除処理
+   */
+  function handleRemoveFavorite() {
+    removeFromFavorite(song.id);
+  }
+
+  // SSG/SSR考慮（window未定義時localStorage等アクセス注意）→ storeの内容取得はクライアントのみ
+  let isClient = false;
+  // SSR防止のためonMountで判断
+  onMount(() => {
+    isClient = typeof window !== 'undefined';
+  });
+
+  // ストアを購読してリアクティブに更新されるようにする
+  $: isFavorite = isClient && $favoriteIds.includes(song.id);
 </script>
 
 <div class="bg-gray-800 rounded-lg shadow-md overflow-hidden flex flex-col items-stretch w-64">
@@ -50,16 +74,47 @@
     </button>
 
     <!-- お気に入りボタン -->
-    <button
-      type="button"
-      class="ml-4 text-gray-400 hover:text-red-400 transition"
-      aria-label="お気に入りに追加"
-      disabled
-    >
-      <!-- ハートアイコン（アウトライン） -->
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path d="M12 20s-6.28-5.43-8.64-8.13c-1.7-2.01-1.36-5.14 1.13-6.35C6.04 4.1 8.1 5.47 9 7.09 9.9 5.47 11.96 4.1 13.51 5.52c2.49 1.2 2.83 4.33 1.13 6.35C18.28 14.57 12 20 12 20z"/>
-      </svg>
-    </button>
+    {#if isClient}
+      {#if isFavorite}
+        <!-- 追加済み：お気に入りから削除 -->
+        <button
+          type="button"
+          class="ml-4 text-red-400 hover:text-gray-400 transition"
+          aria-label="お気に入りから削除"
+          on:click={handleRemoveFavorite}
+        >
+          <!-- ハートアイコン（塗りつぶし） -->
+          <svg class="w-6 h-6" fill="currentColor" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M12 20s-6.28-5.43-8.64-8.13c-1.7-2.01-1.36-5.14 1.13-6.35C6.04 4.1 8.1 5.47 9 7.09 9.9 5.47 11.96 4.1 13.51 5.52c2.49 1.2 2.83 4.33 1.13 6.35C18.28 14.57 12 20 12 20z"/>
+          </svg>
+        </button>
+      {:else}
+        <!-- 追加前：お気に入り追加 -->
+        <button
+          type="button"
+          class="ml-4 text-gray-400 hover:text-red-400 transition"
+          aria-label="お気に入りに追加"
+          on:click={handleAddFavorite}
+        >
+          <!-- ハートアイコン（アウトライン） -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M12 20s-6.28-5.43-8.64-8.13c-1.7-2.01-1.36-5.14 1.13-6.35C6.04 4.1 8.1 5.47 9 7.09 9.9 5.47 11.96 4.1 13.51 5.52c2.49 1.2 2.83 4.33 1.13 6.35C18.28 14.57 12 20 12 20z"/>
+          </svg>
+        </button>
+      {/if}
+    {:else}
+      <!-- SSRの場合: ボタン表示しない -->
+      <button
+        type="button"
+        class="ml-4 text-gray-400 transition cursor-not-allowed"
+        aria-label="お気に入り（クライアントで有効）"
+        disabled
+        tabindex="-1"
+      >
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M12 20s-6.28-5.43-8.64-8.13c-1.7-2.01-1.36-5.14 1.13-6.35C6.04 4.1 8.1 5.47 9 7.09 9.9 5.47 11.96 4.1 13.51 5.52c2.49 1.2 2.83 4.33 1.13 6.35C18.28 14.57 12 20 12 20z"/>
+        </svg>
+      </button>
+    {/if}
   </div>
 </div>
